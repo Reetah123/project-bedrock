@@ -1,0 +1,7 @@
+terraform/emulator_override.tf
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform-emulator/
+*.tfplan
+emulator.tfstate*
