@@ -107,7 +107,10 @@ resource "aws_iam_role" "github_actions" {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         }
         StringLike = {
-          "token.actions.githubusercontent.com:sub" = "repo:Reetah123/project-bedrock:*" # YOUR repo only
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:Reetah123/project-bedrock:*",                      # brief 6.1 format (classic)
+            "repo:Reetah123@241304251/project-bedrock@1499425480:*", # GitHub's immutable format for this repo
+          ]
         }
       }
     }]
