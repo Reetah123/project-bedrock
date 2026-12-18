@@ -1,0 +1,13 @@
+# Brief 4.2: overrides to the upstream chart for EKS.
+# The Redis endpoint, account ID and image tag are NOT here: the deploy passes them with --set.
+
+cartDatabase:
+  type: redis
+  inClusterRedis:
+    create: false
+frontend:
+  externalService: false
+  platform: aws
+
+  loadGenerator:
+  create: true
