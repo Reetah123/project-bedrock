@@ -1,0 +1,125 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "helm/**", "k8s/**"]    # brief 6.3
+  workflow_dispatch:                           # brief 6.3: run by hand from the Actions tab
+
+permissions:
+  id-token: write                              # OIDC (brief 6.1)
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  CLUSTER_NAME: project-bedrock-cluster
+
+jobs:
+  # ---------- Job 1: build the 11 images in parallel (brief 6.3 + hint) ----------
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:                                       # brief 3.2: service + build context
+          - { service: adservice,             context: src/adservice }
+          - { service: cartservice,           context: src/cartservice/src }
+          - { service: checkoutservice,       context: src/checkoutservice }
+          - { service: currencyservice,       context: src/currencyservice }
+          - { service: emailservice,          context: src/emailservice }
+          - { service: frontend,              context: src/frontend }
+          - { service: loadgenerator,         context: src/loadgenerator }
+          - { service: paymentservice,        context: src/paymentservice }
+          - { service: productcatalogservice, context: src/productcatalogservice }
+          - { service: recommendationservice, context: src/recommendationservice }
+          - { service: shippingservice,       context: src/shippingservice }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2        # docker login to your ECR registry
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64                     # brief 3.3: nodes are x86_64
+          push: true
+          provenance: false                          # push a plain single-platform image
+          tags: ${{ steps.ecr.outputs.registry }}/project-bedrock/${{ matrix.service }}:${{ github.sha }}
+
+  # ---------- Job 2: deploy, after ALL 11 builds succeed ----------
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Connect kubectl to the cluster
+        run: aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION"
+
+      # Not required by the brief: reinstalls the controller after each nightly rebuild
+      - name: Install or upgrade the AWS Load Balancer Controller (brief 4.1)
+        run: |
+          VPC_ID=$(aws ec2 describe-vpcs --filters Name=tag:Name,Values=project-bedrock-vpc \
+            --query 'Vpcs[0].VpcId' --output text)
+          helm repo add eks https://aws.github.io/eks-charts
+          helm repo update
+          helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller \
+            -n kube-system --version 3.7.1 \
+            --set clusterName="$CLUSTER_NAME" \
+            --set region="$AWS_REGION" \
+            --set vpcId="$VPC_ID" \
+            --set serviceAccount.create=true \
+            --set serviceAccount.name=aws-load-balancer-controller \
+            --wait
+
+      - name: Deploy the shop (brief 4.3, exact command)
+        run: |
+          PREFIX="${{ steps.ecr.outputs.registry }}/project-bedrock"
+          TAG="${{ github.sha }}"
+          REDIS=$(aws secretsmanager get-secret-value --secret-id project-bedrock/cart-redis \
+            --query SecretString --output text)
+          echo "::add-mask::$REDIS"
+          helm upgrade --install onlineboutique ./helm-chart \
+            -n online-boutique --create-namespace \
+            -f helm/values-eks.yaml \
+            --set images.repository="$PREFIX" \
+            --set images.tag="$TAG" \
+            --set cartDatabase.connectionString="$REDIS" \
+            --wait --timeout 10m
+
+      - name: Apply the Ingress (brief 4.4)
+        run: kubectl apply -f k8s/ingress.yaml
+
+      - name: Fail unless /_healthz returns 200 (brief 6.3)
+        run: |
+          for i in $(seq 1 60); do
+            ALB=$(kubectl get ingress boutique-ingress -n online-boutique \
+              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+            [ -n "$ALB" ] && break
+            echo "waiting for the ALB address... ($i)"; sleep 10
+          done
+          echo "ALB: $ALB"
+          for i in $(seq 1 60); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://$ALB/_healthz" || true)
+            echo "attempt $i: HTTP $CODE"
+            [ "$CODE" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "/_healthz never returned 200"
+          exit 1
