@@ -1,7 +1,7 @@
 resource "aws_secretsmanager_secret" "cart_redis" {
   name = "project-bedrock/cart-redis"
 
-  # I would deleteimmediately on destroy, so next apply can reuse the same name.
+  # I would delete immediately on destroy, so next apply can reuse the same name.
   recovery_window_in_days = 0
 }
 
