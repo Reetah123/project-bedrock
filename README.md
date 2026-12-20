@@ -182,3 +182,33 @@ Run these in order. If you skip step 1, the ALB and its security groups stay beh
    Versioning is on, so the old object versions must be deleted before the bucket can be removed (the S3 console's Empty button does this).
 
 Steps 1 to 3 are for the end of each work session. All four happen only after the grade is published.
+
+## Bonus
+
+### BON-03: Self-healing
+
+I broke the shop twice on purpose and timed how long it took to come back on its own. While I did this, a loop on my laptop hit `/_healthz` through the ALB every 5 seconds (`evidence/bon03-healthz.log`). The pod and node lists from before and after are in `evidence/bon03-before.txt` and `evidence/bon03-after.txt`.
+
+**1. Deleting the frontend pod**
+
+```bash
+kubectl delete pod -n online-boutique -l app=frontend
+```
+
+The Deployment saw it had 0 of 1 frontend pods and started a new one straight away (`frontend-69cf89cc5d-cd2pp` was replaced by `frontend-69cf89cc5d-qcttr`). The health log shows one check with no answer, then a 503 while the ALB had no healthy target, then 200 again. **The shop was down for about 16 to 21 seconds.** There's only one frontend replica, so a short gap is expected. Running two replicas would remove it.
+
+**2. Terminating a worker node**
+
+I terminated the node the frontend was running on, `ip-10-0-11-171` (`i-0cfce68ed919dddda`), from the EC2 API. Times below are from AWS and Kubernetes (UTC):
+
+| Time | Event |
+|---|---|
+| 16:33:11 | Instance terminated |
+| 16:33:12 | Kubernetes created replacement pods for frontend, paymentservice and shippingservice on the two surviving nodes |
+| 16:33:24 | New frontend pod Ready, so the shop was serving again |
+| 16:33:58 | The node group's Auto Scaling group launched a replacement instance, `i-05a09d667f08f0602` |
+| 16:34:31 | The new node `ip-10-0-11-177` joined and was Ready, so we were back to 3 nodes |
+
+**The shop was back in about 15 to 30 seconds** (the new pod was Ready after 13 seconds, plus the time for the ALB to mark it healthy). **The cluster was back to full size in under 1.5 minutes.** All 11 deployments stayed at 1/1 after the moves, and the ALB address didn't change.
+
+Two layers repair themselves here. The Deployment keeps the right number of pods, and the managed node group (an Auto Scaling group with desired = 3) keeps the right number of nodes. The other two nodes had enough spare CPU and memory to take the moved pods while the replacement booted.

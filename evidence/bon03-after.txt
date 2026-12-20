@@ -1,0 +1,17 @@
+Sun Dec 20 16:37:24 UTC 2026
+NAME                          STATUS   ROLES    AGE     VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                        KERNEL-VERSION                            CONTAINER-RUNTIME
+ip-10-0-11-177.ec2.internal   Ready    <none>   3m13s   v1.37.3-eks-ea69a9e   10.0.11.177   <none>        Amazon Linux 2023.12.20261209   6.18.65-133.194.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+ip-10-0-12-100.ec2.internal   Ready    <none>   2d8h    v1.37.3-eks-ea69a9e   10.0.12.100   <none>        Amazon Linux 2023.12.20261209   6.18.65-133.194.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+ip-10-0-12-89.ec2.internal    Ready    <none>   2d8h    v1.37.3-eks-ea69a9e   10.0.12.89    <none>        Amazon Linux 2023.12.20261209   6.18.65-133.194.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+NAME                                     READY   STATUS    RESTARTS      AGE     IP            NODE                          NOMINATED NODE   READINESS GATES
+adservice-5499fc6d67-tf72g               1/1     Running   0             52m     10.0.12.229   ip-10-0-12-100.ec2.internal   <none>           <none>
+cartservice-846bff5876-cznww             1/1     Running   0             52m     10.0.12.118   ip-10-0-12-89.ec2.internal    <none>           <none>
+checkoutservice-6b6c6b4d49-8bk2d         1/1     Running   0             52m     10.0.12.147   ip-10-0-12-89.ec2.internal    <none>           <none>
+currencyservice-6b95cb79d-x262c          1/1     Running   0             52m     10.0.12.101   ip-10-0-12-100.ec2.internal   <none>           <none>
+emailservice-5c8954df59-smwfl            1/1     Running   1 (52m ago)   52m     10.0.12.132   ip-10-0-12-100.ec2.internal   <none>           <none>
+frontend-69cf89cc5d-t7qxm                1/1     Running   0             4m20s   10.0.12.149   ip-10-0-12-100.ec2.internal   <none>           <none>
+loadgenerator-56d66f69df-5x2g8           1/1     Running   0             52m     10.0.12.19    ip-10-0-12-89.ec2.internal    <none>           <none>
+paymentservice-59f69cfbfd-8w6gs          1/1     Running   0             4m16s   10.0.12.60    ip-10-0-12-100.ec2.internal   <none>           <none>
+productcatalogservice-77bfc975f5-njtwh   1/1     Running   0             52m     10.0.12.28    ip-10-0-12-100.ec2.internal   <none>           <none>
+recommendationservice-65ddd77659-8pczz   1/1     Running   1 (52m ago)   52m     10.0.12.141   ip-10-0-12-100.ec2.internal   <none>           <none>
+shippingservice-74844cb95f-ghkk7         1/1     Running   0             4m20s   10.0.12.213   ip-10-0-12-89.ec2.internal    <none>           <none>
