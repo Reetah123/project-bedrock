@@ -13,7 +13,8 @@ variable "region" {
 }
 
 # Where budget alerts go (brief 2.2). No default: the value is supplied at run time,
-# so that my email address isn't written into a public repo.
+# so that my email address isn't written into a public repo. Marked sensitive so it
+# never appears in plan output or in the PR plan comment.
 variable "budget_email" {
   description = "Email address for the bedrock-budget 80% alert"
   type        = string
