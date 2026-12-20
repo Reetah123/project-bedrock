@@ -1,0 +1,7 @@
+# Brief 7.1: overrides for the kube-prometheus-stack chart (release "kps").
+grafana:
+  livenessProbe:
+    initialDelaySeconds: 120   # let Grafana finish its first-start migrations (~35 s) before checking it
+  resources:
+    limits:
+      memory: 512Mi
