@@ -11,3 +11,4 @@ frontend:
 
 loadGenerator:
   create: true
+  checkFrontendInitContainer: false   # drop the busybox init container so every container comes from my ECR (IMG-02)
